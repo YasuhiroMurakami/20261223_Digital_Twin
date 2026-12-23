@@ -1,0 +1,21 @@
+{
+"type": "FeatureCollection",
+"name": "Facilities_name",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "id": 1, "name": "留の湯" }, "geometry": { "type": "Point", "coordinates": [ 140.736893827327094, 42.025033378632692 ] } },
+{ "type": "Feature", "properties": { "id": 2, "name": "流山温泉" }, "geometry": { "type": "Point", "coordinates": [ 140.718190392916085, 42.001853862731402 ] } },
+{ "type": "Feature", "properties": { "id": 3, "name": "鹿部飛行場" }, "geometry": { "type": "Point", "coordinates": [ 140.795729564032456, 42.043541366092107 ] } },
+{ "type": "Feature", "properties": { "id": 4, "name": "鹿部町役場" }, "geometry": { "type": "Point", "coordinates": [ 140.831673553776341, 42.026642201296006 ] } },
+{ "type": "Feature", "properties": { "id": 5, "name": "本別漁港" }, "geometry": { "type": "Point", "coordinates": [ 140.806553715842455, 42.055359140034248 ] } },
+{ "type": "Feature", "properties": { "id": 6, "name": "本別漁港（出来潤）" }, "geometry": { "type": "Point", "coordinates": [ 140.795642189671042, 42.076243837837218 ] } },
+{ "type": "Feature", "properties": { "id": 7, "name": "陸自駒ヶ岳演習場" }, "geometry": { "type": "Point", "coordinates": [ 140.757067746529913, 42.070841148289887 ] } },
+{ "type": "Feature", "properties": { "id": 8, "name": "砂原漁港" }, "geometry": { "type": "Point", "coordinates": [ 140.684924255507923, 42.126652875304167 ] } },
+{ "type": "Feature", "properties": { "id": 9, "name": "道の駅" }, "geometry": { "type": "Point", "coordinates": [ 140.66772554415806, 42.125067675440945 ] } },
+{ "type": "Feature", "properties": { "id": 10, "name": "森港" }, "geometry": { "type": "Point", "coordinates": [ 140.594680405832776, 42.111548794148625 ] } },
+{ "type": "Feature", "properties": { "id": 11, "name": "森町役場" }, "geometry": { "type": "Point", "coordinates": [ 140.576543929112205, 42.105106438325812 ] } },
+{ "type": "Feature", "properties": { "id": 12, "name": "森IC" }, "geometry": { "type": "Point", "coordinates": [ 140.572124053030734, 42.083582698081621 ] } },
+{ "type": "Feature", "properties": { "id": 13, "name": "ワールド温泉牧場" }, "geometry": { "type": "Point", "coordinates": [ 140.582336065942059, 42.035031582566951 ] } },
+{ "type": "Feature", "properties": { "id": 14, "name": "大沼公園IC" }, "geometry": { "type": "Point", "coordinates": [ 140.61946975411891, 42.009327177758742 ] } }
+]
+}

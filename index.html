@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>北海道デジタルツインポータル</title>
+
+<style>
+
+body{
+ font-family:sans-serif;
+ text-align:center;
+ background:#f2f2f2;
+ margin:0;
+ padding:40px 15px;
+}
+
+h1{
+ color:#333;
+ font-size:32px;
+ margin-bottom:40px;
+}
+
+h2{
+ color:#444;
+ margin-top:40px;
+ margin-bottom:20px;
+}
+
+/* メニュー全体 */
+
+.menu{
+ max-width:750px;
+ margin:auto;
+}
+
+/* 2列配置 */
+
+.grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:20px;
+}
+
+/* 共通ボタン */
+
+.btn{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ min-height:75px;
+ padding:15px;
+ font-size:22px;
+ font-weight:bold;
+ text-decoration:none;
+ border-radius:10px;
+ color:white;
+ transition:0.2s;
+}
+
+/* 河川 */
+
+.river{
+ background:#0066cc;
+}
+
+.river:hover{
+ background:#004c99;
+ transform:scale(1.03);
+}
+
+/* 火山 */
+
+.volcano{
+ background:#cc3300;
+}
+
+.volcano:hover{
+ background:#992600;
+ transform:scale(1.03);
+}
+
+/* スマートフォン対応 */
+
+@media(max-width:600px){
+
+ .grid{
+  grid-template-columns:1fr;
+ }
+
+ .btn{
+  font-size:20px;
+ }
+
+ h1{
+  font-size:25px;
+ }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>
+北海道デジタルツインポータル
+</h1>
+
+<div class="menu">
+
+<!-- 河川デジタルツイン -->
+
+<h2>河川デジタルツイン</h2>
+
+<div class="grid">
+
+<a class="btn river"
+href="ToyohiraRiver.html">
+豊平川
+</a>
+
+<a class="btn river"
+href="ChitoseLowerRiver.html">
+千歳川下流
+</a>
+
+<a class="btn river"
+href="ChitoseUpperRiver.html">
+千歳川上流
+</a>
+
+<a class="btn river"
+href="IshikariRiver.html">
+石狩川中流
+</a>
+
+</div>
+
+
+<!-- 火山デジタルツイン -->
+
+<h2>火山デジタルツイン</h2>
+
+<div class="grid">
+
+<a class="btn volcano"
+href="UsuVolcano.html">
+有珠山
+</a>
+
+<a class="btn volcano"
+href="TokachiVolcano.html">
+十勝岳
+</a>
+
+<a class="btn volcano"
+href="MeakanVolcano.html">
+雌阿寒岳
+</a>
+
+<a class="btn volcano"
+href="KomagatakeVolcano.html">
+駒ヶ岳
+</a>
+
+</div>
+
+</div>
+
+</body>
+</html>

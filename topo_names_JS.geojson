@@ -1,0 +1,27 @@
+{
+"type": "FeatureCollection",
+"name": "topo_names_JS",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "id": 1, "name": "押出沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.653845773965998, 42.077223141157539 ] } },
+{ "type": "Feature", "properties": { "id": 2, "name": "梨の木沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.682423024705741, 42.090390144271396 ] } },
+{ "type": "Feature", "properties": { "id": 3, "name": "弥右衛門沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.689367246156536, 42.09231923454125 ] } },
+{ "type": "Feature", "properties": { "id": 4, "name": "イラ沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.714311736753587, 42.099925550561153 ] } },
+{ "type": "Feature", "properties": { "id": 5, "name": "鍛冶屋川" }, "geometry": { "type": "Point", "coordinates": [ 140.745284671280785, 42.098544551820929 ] } },
+{ "type": "Feature", "properties": { "id": 6, "name": "折戸川" }, "geometry": { "type": "Point", "coordinates": [ 140.775738901996789, 42.034491166523757 ] } },
+{ "type": "Feature", "properties": { "id": 7, "name": "大沼" }, "geometry": { "type": "Point", "coordinates": [ 140.704737489176978, 42.004419127204244 ] } },
+{ "type": "Feature", "properties": { "id": 8, "name": "横川" }, "geometry": { "type": "Point", "coordinates": [ 140.612720881737147, 41.996742249537682 ] } },
+{ "type": "Feature", "properties": { "id": 9, "name": "ジュンサイ沼" }, "geometry": { "type": "Point", "coordinates": [ 140.631323147124448, 41.986226542698411 ] } },
+{ "type": "Feature", "properties": { "id": 10, "name": "木地挽山（683）" }, "geometry": { "type": "Point", "coordinates": [ 140.602760520675531, 41.952657002527111 ] } },
+{ "type": "Feature", "properties": { "id": 11, "name": "赤井川" }, "geometry": { "type": "Point", "coordinates": [ 140.620603841245327, 42.030038715838558 ] } },
+{ "type": "Feature", "properties": { "id": 12, "name": "尾白内川" }, "geometry": { "type": "Point", "coordinates": [ 140.597423935274406, 42.063276239534943 ] } },
+{ "type": "Feature", "properties": { "id": 13, "name": "押出沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.645576311823788, 42.098136359576557 ] } },
+{ "type": "Feature", "properties": { "id": 14, "name": "テントウ沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.65866648620451, 42.097647250108587 ] } },
+{ "type": "Feature", "properties": { "id": 15, "name": "馬なげ沢川" }, "geometry": { "type": "Point", "coordinates": [ 140.704779325574691, 42.110810021170963 ] } },
+{ "type": "Feature", "properties": { "id": 16, "name": "茅部中の川" }, "geometry": { "type": "Point", "coordinates": [ 140.585804714525409, 42.092649458310007 ] } },
+{ "type": "Feature", "properties": { "id": 17, "name": "森川" }, "geometry": { "type": "Point", "coordinates": [ 140.574386659053943, 42.09831405167472 ] } },
+{ "type": "Feature", "properties": { "id": 18, "name": "道の駅" }, "geometry": { "type": "Point", "coordinates": [ 140.568195726255396, 42.099446001597613 ] } },
+{ "type": "Feature", "properties": { "id": 19, "name": "円沼" }, "geometry": { "type": "Point", "coordinates": [ 140.656697236495006, 42.004416869376854 ] } },
+{ "type": "Feature", "properties": { "id": 20, "name": "小沼" }, "geometry": { "type": "Point", "coordinates": [ 140.657798879574955, 41.975745292901898 ] } }
+]
+}

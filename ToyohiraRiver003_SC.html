@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
+<title>CesiumJS - River Facility Map</title>
+<style>
+
+/* Cesium表示領域 */
+html, body, #cesiumContainer {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* メニュー開閉ボタン */
+#menuToggle {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1100;
+    padding: 10px 14px;
+    background: white;
+    border: 1px solid #999;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* PC用メニュー */
+#layerMenu {
+    position: absolute;
+    top: 55px;
+    left: 10px;
+    z-index: 1000;
+    background: rgba(255,255,255,0.95);
+    padding: 15px;
+    border-radius: 8px;
+    font-size: 14px;
+    max-height: 75vh;
+    overflow-y: auto;
+}
+
+#layerMenu label {
+    display: block;
+    margin: 8px 0;
+}
+
+/* メニュー非表示 */
+#layerMenu.closed {
+    display: none;
+}
+
+/* スマートフォン */
+@media screen and (max-width: 768px) {
+
+    #cesiumContainer {
+        width: 100vw;
+        height: 100dvh;
+    }
+
+    #layerMenu {
+        width: min(250px, calc(100vw - 50px));
+        max-height: 65dvh;
+    }
+
+    .cesium-viewer-toolbar {
+        transform: scale(0.8);
+        transform-origin: top right;
+    }
+}
+
+</style>
+</head>
+<body>
+
+<div id="cesiumContainer"></div>
+
+<!-- メニュー開閉ボタン -->
+<button id="menuToggle"
+        type="button"
+        onclick="toggleMobileMenu()">
+    ☰ メニュー
+</button>
+
+<!-- レイヤーメニュー -->
+<div id="layerMenu">
+
+    <strong>河川施設情報</strong>
+
+    <label>
+        <input type="checkbox" id="chkHimon" checked>
+        樋門・樋管
+    </label>
+
+    <label>
+        <input type="checkbox" id="chkKPLine" checked>
+        KPライン
+    </label>
+
+     <label>
+        <input type="checkbox" id="chkGauge" checked>
+        水位観測所
+    </label>
+
+    <label>
+        <input type="checkbox" id="chkSuimon" checked>
+        水門
+    </label>
+
+    <label>
+        <input type="checkbox" id="chkPomp" checked>
+        排水機場
+    </label>
+
+</div>
+
+<script>
+// URLの自動書き換え対策
+const protocol = "https:", domain = "cesium.com", folder = "downloads/cesiumjs/releases/1.120/Build/Cesium";
+const targetUrl = protocol + "//" + domain + "/" + folder + "/";
+
+// CSSとJSの読み込み
+const linkEl = document.createElement('link');
+linkEl.rel = 'stylesheet'; linkEl.href = targetUrl + 'Widgets/widgets.css';
+document.head.appendChild(linkEl);
+
+const scriptEl = document.createElement('script');
+scriptEl.src = targetUrl + 'Cesium.js';
+scriptEl.onload = () => { runMap(); };
+document.head.appendChild(scriptEl);
+
+
+//====================================================
+// CesiumJS メイン処理
+//====================================================
+
+function runMap() {
+
+// Cesium Ion トークン設定
+       
+Cesium.Ion.defaultAccessToken="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkFIZWRJWFk2XzRIUHNyWmIiLCJqdGkiOiJiZTQ2YjJkNy1hOTFmLTQyMWYtYmYzYy0zZmVhMmU4MTk0NjQiLCJpZCI6NDU4NzA2LCJzdWIiOiJ5YXN1aGlybyBtdXJha2FtaSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJUb3lvaGlyYV9SaXYgRGlnaXRhbCBUd2luMDMiLCJpYXQiOjE3OTQ4MTUyNzR9.Y8CPTluC20Ft0UFgScrMXKhP5GYyKxwTEN2dibVmcA0";
+
+    (async () => {
+
+//====================================================
+// Viewer 初期化（3D地形対応・推奨）
+//====================================================
+
+const isMobile = window.innerWidth <= 768;
+
+// Cesium World Terrain
+//const terrainProvider =
+//    await Cesium.CesiumTerrainProvider.fromIonAssetId(1);
+
+const viewer = new Cesium.Viewer(
+    "cesiumContainer",
+    {
+        globe: false,
+        baseLayerPicker: false,
+        animation: !isMobile,
+        timeline: !isMobile,
+        fullscreenButton: true,
+        homeButton: true,
+        geocoder: !isMobile,
+        navigationHelpButton: !isMobile,
+        sceneModePicker: false
+    }
+);
+
+window.testViewer = viewer;
+
+// 3D表示モード
+viewer.scene.morphTo3D(0);
+
+viewer.camera.flyTo({
+
+    destination :
+        Cesium.Cartesian3.fromDegrees(
+            141.36,
+            43.03,
+            5000
+        ),
+orientation:{
+ heading:Cesium.Math.toRadians(0),
+ pitch:Cesium.Math.toRadians(-45),
+ roll:0
+ },
+    duration : 3
+
+});
+
+//====================================================
+// Google Photorealistic 3D Tiles
+//====================================================
+
+try {
+
+const googleTileset =
+    await Cesium.createGooglePhotorealistic3DTileset();
+
+// 描画精度を少し下げて軽量化
+googleTileset.maximumScreenSpaceError = 48;
+
+
+viewer.scene.primitives.add(googleTileset);
+
+    console.log(
+        "Google Photorealistic 3D Tiles 読み込み成功"
+    );
+
+}
+catch (error) {
+
+    console.error(
+        "Google Photorealistic 3D Tiles 読み込みエラー:",
+        error
+    );
+
+}
+
+// テスト用：Google 3D Tilesのみ表示
+
+// 樋門表示をテスト
+
+//====================================================
+// 樋門・樋管 単独テスト
+//====================================================
+
+try {
+
+console.log("樋門・樋管の処理を開始しました");
+
+    const himonDataSource =
+        await Cesium.GeoJsonDataSource.load(
+            "04_Himon_xyz4326.geojson"
+        );
+
+    await viewer.dataSources.add(himonDataSource);
+
+    console.log(
+        "樋門・樋管 読み込み成功:",
+        himonDataSource.entities.values.length
+    );
+
+    //================================================
+    // 樋門・樋管の表示
+    //================================================
+
+    himonDataSource.entities.values.forEach(entity => {
+
+        // 元のポイント・アイコンを非表示
+        entity.point = undefined;
+        entity.billboard = undefined;
+
+        if (!entity.position) return;
+
+        const pos =
+            entity.position.getValue(
+                Cesium.JulianDate.now()
+            );
+
+        if (!pos) return;
+
+        const carto =
+            Cesium.Cartographic.fromCartesian(pos);
+
+        // 施設の基準標高
+        let facilityHeight = carto.height;
+
+        if (
+            entity.properties &&
+            entity.properties["Base Hight m"]
+        ) {
+
+            const h = Number(
+                entity.properties["Base Hight m"].getValue()
+            );
+
+            if (Number.isFinite(h)) {
+                facilityHeight = h;
+            }
+        }
+
+        const offset = 20.0;
+        const poleHeight = 50.0;
+
+        // ポール下端
+        const groundPos =
+            Cesium.Cartesian3.fromRadians(
+                carto.longitude,
+                carto.latitude,
+                facilityHeight + offset
+            );
+
+        // ポール上端
+        const topPos =
+            Cesium.Cartesian3.fromRadians(
+                carto.longitude,
+                carto.latitude,
+                facilityHeight + offset + poleHeight
+            );
+
+        // 赤色ポール
+        himonDataSource.entities.add({
+
+            polyline: {
+                positions: [groundPos, topPos],
+                width: 8,
+                material: Cesium.Color.RED
+            }
+
+        });
+
+        // 根元の赤丸
+        himonDataSource.entities.add({
+
+            position: groundPos,
+
+            point: {
+                pixelSize: 10,
+                color: Cesium.Color.RED,
+                outlineColor: Cesium.Color.WHITE,
+                outlineWidth: 2
+            }
+
+        });
+
+        // 施設名
+        const facilityName =
+            entity.properties?.name?.getValue() ??
+            entity.name ??
+            "";
+
+        // ラベル位置
+        entity.position =
+            new Cesium.ConstantPositionProperty(topPos);
+
+        entity.label = new Cesium.LabelGraphics({
+
+            text: String(facilityName),
+
+            font: "bold 18px sans-serif",
+
+            showBackground: false,
+
+            fillColor: Cesium.Color.WHITE,
+
+            outlineColor: Cesium.Color.BLACK,
+
+            outlineWidth: 4,
+
+            style:
+                Cesium.LabelStyle.FILL_AND_OUTLINE,
+
+            verticalOrigin:
+                Cesium.VerticalOrigin.BOTTOM,
+
+            pixelOffset:
+                new Cesium.Cartesian2(0, -10),
+
+            disableDepthTestDistance:
+                Number.POSITIVE_INFINITY
+        });
+
+    });
+
+    // チェックボックス連動
+    const himonCheckbox =
+        document.getElementById("chkHimon");
+
+    himonDataSource.show = himonCheckbox.checked;
+
+    himonCheckbox.addEventListener("change", () => {
+        himonDataSource.show = himonCheckbox.checked;
+    });
+
+}
+catch (error) {
+
+    console.error(
+        "樋門・樋管 読み込みエラー:",
+        error
+    );
+
+}
+
+//====================================================
+// 水位観測所 単独追加テスト
+// GeoJSON : Ishikari_water_level_gauge.geojson
+//====================================================
+
+try {
+
+    const gaugeDataSource =
+        await Cesium.GeoJsonDataSource.load(
+            "Ishikari_water_level_gauge.geojson"
+        );
+
+    await viewer.dataSources.add(gaugeDataSource);
+
+    console.log(
+        "水位観測所 読み込み成功:",
+        gaugeDataSource.entities.values.length
+    );
+
+    //================================================
+    // 水位観測所の表示
+    //================================================
+
+    gaugeDataSource.entities.values.forEach(entity => {
+
+        // 元のポイント・アイコンを非表示
+        entity.point = undefined;
+        entity.billboard = undefined;
+        entity.label = undefined;
+
+        if (!entity.properties) return;
+
+        // GeoJSONの属性値
+        const lon = Number(
+            entity.properties.longitude?.getValue()
+        );
+
+        const lat = Number(
+            entity.properties.latitude?.getValue()
+        );
+
+        const elev = Number(
+            entity.properties.Elevation?.getValue()
+        );
+
+        if (
+            !Number.isFinite(lon) ||
+            !Number.isFinite(lat) ||
+            !Number.isFinite(elev)
+        ) {
+            return;
+        }
+
+        // 地盤面からの浮上量
+        const baseOffset = 30.0;
+
+        // ポール高さ
+        const poleHeight = 20.0;
+
+        // ポール下端
+        const groundPos =
+            Cesium.Cartesian3.fromDegrees(
+                lon,
+                lat,
+                elev + baseOffset
+            );
+
+        // ポール上端
+        const topPos =
+            Cesium.Cartesian3.fromDegrees(
+                lon,
+                lat,
+                elev + baseOffset + poleHeight
+            );
+
+        //================================================
+        // 水色ポール
+        //================================================
+
+        gaugeDataSource.entities.add({
+
+            polyline: {
+
+                positions: [
+                    groundPos,
+                    topPos
+                ],
+
+                width: 4,
+
+                material: Cesium.Color.CYAN
+            }
+
+        });
+
+        //================================================
+        // 水位観測所名ラベル
+        //================================================
+
+        const gaugeName =
+            entity.properties.GaugeName?.getValue() ?? "";
+
+        gaugeDataSource.entities.add({
+
+            position: topPos,
+
+            label: {
+
+                text: String(gaugeName),
+
+                font: "18px sans-serif",
+
+                fillColor: Cesium.Color.CYAN,
+
+                outlineColor: Cesium.Color.BLACK,
+
+                outlineWidth: 2,
+
+                style:
+                    Cesium.LabelStyle.FILL_AND_OUTLINE,
+
+                showBackground: false,
+
+                verticalOrigin:
+                    Cesium.VerticalOrigin.BOTTOM,
+
+                pixelOffset:
+                    new Cesium.Cartesian2(0, -10),
+
+                disableDepthTestDistance:
+                    Number.POSITIVE_INFINITY
+            }
+
+        });
+
+        // 元のGeoJSONポイントは非表示
+        entity.show = false;
+
+    });
+
+    //================================================
+    // チェックボックス連動
+    //================================================
+
+    const gaugeCheckbox =
+        document.getElementById("chkGauge");
+
+    gaugeDataSource.show = gaugeCheckbox.checked;
+
+    gaugeCheckbox.addEventListener("change", () => {
+
+        gaugeDataSource.show = gaugeCheckbox.checked;
+
+    });
+
+}
+catch (error) {
+
+    console.error(
+        "水位観測所 読み込みエラー:",
+        error
+    );
+
+}
+
+})();
+}
+
+
+
+
+
+//====================================================
+// メニュー開閉
+//====================================================
+
+function toggleMobileMenu() {
+
+    const menu =
+        document.getElementById("layerMenu");
+
+    const button =
+        document.getElementById("menuToggle");
+
+    const isClosed =
+        menu.classList.toggle("closed");
+
+    button.textContent =
+        isClosed ? "☰ メニュー" : "✕ 閉じる";
+
+}
+
+// スマートフォンでは初期状態でメニューを隠す
+if (window.innerWidth <= 768) {
+
+    document.getElementById("layerMenu")
+        .classList.add("closed");
+
+}
+
+</script></body>
+</html>

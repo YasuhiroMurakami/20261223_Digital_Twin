@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Usu Volcano Digital Twin</title>
+
+<style>
+html,body,#cesiumContainer{
+    width:100%;
+    height:100%;
+    margin:0;
+    overflow:hidden;
+}
+
+#menu{
+    position:absolute;
+    top:10px;
+    left:10px;
+    z-index:9999;
+    background:rgba(255,255,255,0.9);
+    padding:10px;
+    border-radius:6px;
+    font-size:14px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.3);
+}
+
+#yearLabel{
+    position:absolute;
+    top:15px;
+    right:20px;
+
+    z-index:9999;
+
+    font-size:48px;
+    font-weight:bold;
+
+    color:white;
+
+    text-shadow:
+        0 0 5px black,
+        0 0 10px black,
+        0 0 20px black;
+}
+
+/* 距離スケール */
+#distanceScale {
+  position: absolute;
+  bottom: 35px;
+  right: 15px;
+//  left: 15px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  color: #222;
+  pointer-events: none;
+}
+
+#scaleLabel {
+  text-align: center;
+  margin-bottom: 3px;
+}
+
+#scaleBar {
+  height: 6px;
+  width: 100px;
+  border: 2px solid #222;
+  border-top: none;
+  box-sizing: border-box;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="cesiumContainer"></div>
+
+<div id="distanceScale">
+  <div id="scaleLabel">距離計算中...</div>
+  <div id="scaleBar"></div>
+</div>
+
+<div id="menu">
+
+<b>有珠山災害履歴</b>
+
+<hr>
+
+<label>
+<input type="checkbox" id="crater1910" checked>
+1910年火口
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="crater1945" checked>
+1945年火口
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="crater1977" checked>
+1977年火口
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="crater2000Kompira" checked>
+2000年金比羅火口群
+</label>
+
+<label>
+<input type="checkbox" id="crater2000Nishiyama" checked>
+2000年西山火口群
+</label>
+
+<hr>
+
+<label>
+<input type="checkbox" id="debris1910">
+1910年土石流
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="debris19781016">
+1978年10月16日土石流
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="debris19781024">
+1978年10月24日土石流
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="debris2000">
+2000年3月～4月土石流
+</label>
+
+<hr>
+
+<label>
+<input type="checkbox" id="notam2000Primary">
+2000年1次NOTAM
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="notam2000Secondary">
+2000年2次NOTAM
+</label>
+<br>
+
+<hr>
+
+<label>
+<input type="checkbox" id="zenkojiAvalanche">
+善光寺岩屑なだれ
+</label>
+<br>
+
+<hr>
+<b>地形モデル</b><br>
+
+<label>
+<input type="checkbox" id="dem2025" checked>
+2025年DEM
+</label>
+<br>
+
+<label>
+<input type="checkbox" id="dem2009">
+2009年DEM
+</label>
+<br>
+
+<hr>
+
+<label>
+ <input type="checkbox" id="flight2025Toggle">
+ 2025年 VTOL飛行航路（3D）
+</label>
+<br>
+
+</div>
+
+<script>
+
+//////////////////////////////////////////////////////
+// Cesium本体の読み込み
+//////////////////////////////////////////////////////
+
+// Cesium CSSパス
+const protocol = "https:";
+const domain = "cesium.com";
+const folder =
+"downloads/cesiumjs/releases/1.120/Build/Cesium";
+
+// CesiumライブラリURL生成
+const targetUrl =
+protocol + "//" + domain + "/" + folder + "/";
+
+// Cesium Widget CSS読み込み
+const linkEl = document.createElement("link");
+linkEl.rel = "stylesheet";
+linkEl.href =
+targetUrl + "Widgets/widgets.css";
+document.head.appendChild(linkEl);
+
+// Cesium JS本体読み込み
+const scriptEl =
+document.createElement("script");
+
+scriptEl.src =
+targetUrl + "Cesium.js";
+
+// 読込完了後にメイン処理開始
+scriptEl.onload =
+() => { runMap(); };
+
+document.head.appendChild(scriptEl);
+
+
+function runMap(){
+
+//////////////////////////////////////////////////////
+// Cesium Viewer初期化
+//////////////////////////////////////////////////////
+
+// Cesium ionアクセストークン
+Cesium.Ion.defaultAccessToken =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiIyYmRlODgzOS1hZDZlLTRmNjEtOWM0NS0wYTljNGRkMjlhYzMiLCJpZCI6NDU4NzA2LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3ODQ2MTUwMDN9.R7GN0aTFbfIX-Fn8M8NbAkkleMaSRKT2CdnVFm1HTRw";
+
+// 非同期処理開始
+(async()=>{
+
+// World Terrain取得
+const terrainProvider =
+await Cesium.createWorldTerrainAsync();
+
+// Viewer生成
+const viewer =
+new Cesium.Viewer(
+    "cesiumContainer",
+    {
+        terrainProvider: terrainProvider,
+        baseLayerPicker:true,
+
+        infoBox:true,
+        selectionIndicator:true
+    }
+);
+
+//////////////////////////////////////////////////////
+// 距離スケールバー
+//////////////////////////////////////////////////////
+
+const scaleLabel = document.getElementById("scaleLabel");
+const scaleBar = document.getElementById("scaleBar");
+
+function updateDistanceScale() {
+
+  const scene = viewer.scene;
+  const canvas = scene.canvas;
+
+  const y = canvas.clientHeight / 2;
+  const x1 = canvas.clientWidth / 2 - 50;
+  const x2 = canvas.clientWidth / 2 + 50;
+
+  const p1 = scene.camera.pickEllipsoid(
+    new Cesium.Cartesian2(x1, y),
+    scene.globe.ellipsoid
+  );
+
+  const p2 = scene.camera.pickEllipsoid(
+    new Cesium.Cartesian2(x2, y),
+    scene.globe.ellipsoid
+  );
+
+  if (!p1 || !p2) {
+    scaleLabel.textContent = "";
+    scaleBar.style.display = "none";
+    return;
+  }
+
+  const c1 = Cesium.Cartographic.fromCartesian(p1);
+  const c2 = Cesium.Cartographic.fromCartesian(p2);
+
+  const geodesic = new Cesium.EllipsoidGeodesic(c1, c2);
+  const distance = geodesic.surfaceDistance;
+
+  if (!Number.isFinite(distance) || distance <= 0) return;
+
+  const scales = [
+    1, 2, 5, 10, 20, 50,
+    100, 200, 500,
+    1000, 2000, 5000,
+    10000, 20000, 50000,
+    100000, 200000, 500000
+  ];
+
+  let selected = scales[0];
+
+  for (const value of scales) {
+    if (value <= distance) {
+      selected = value;
+    } else {
+      break;
+    }
+  }
+
+  const barWidth = (selected / distance) * 100;
+
+  scaleBar.style.display = "block";
+  scaleBar.style.width = barWidth + "px";
+
+  scaleLabel.textContent =
+    selected >= 1000
+      ? (selected / 1000) + " km"
+      : selected + " m";
+}
+
+// カメラ操作終了時に更新
+viewer.camera.moveEnd.addEventListener(updateDistanceScale);
+
+// 初期表示
+updateDistanceScale();
+
+//////////////////////////////////////////////////////
+// Google Photorealistic 3D Tiles取得
+//////////////////////////////////////////////////////
+
+const tileset =
+await Cesium.Cesium3DTileset
+.fromIonAssetId(2275207);
+
+viewer.scene.primitives.add(
+ tileset
+);
+
+// Globe表示
+viewer.scene.globe.show = true;
+
+
+
+//////////////////////////////////////////////////////
+// 2009年銀沼　DEM
+//////////////////////////////////////////////////////
+const dem2009 =
+viewer.scene.primitives.add(
+ await Cesium.Cesium3DTileset.fromIonAssetId(6252564)
+);
+
+//////////////////////////////////////////////////////
+// 2025年銀沼　DEM
+//////////////////////////////////////////////////////
+const dem2025 =
+viewer.scene.primitives.add(
+ await Cesium.Cesium3DTileset.fromIonAssetId(6252594)
+);
+
+//////////////////////////////////////////////////////
+// DEMを37m上昇
+//////////////////////////////////////////////////////
+
+//const heightOffset = 37.0;
+
+//[dem2009, dem2025].forEach(function(tileset){
+
+// const boundingSphere =
+//  tileset.boundingSphere;
+
+// const cartographic =
+//  Cesium.Cartographic.fromCartesian(
+//   boundingSphere.center
+//  );
+
+// const surface =
+//  Cesium.Cartesian3.fromRadians(
+//   cartographic.longitude,
+//   cartographic.latitude,
+//   cartographic.height
+//  );
+
+// const offset =
+//  Cesium.Cartesian3.fromRadians(
+//   cartographic.longitude,
+//   cartographic.latitude,
+//   cartographic.height + heightOffset
+//  );
+
+// const translation =
+//  Cesium.Cartesian3.subtract(
+//   offset,
+//   surface,
+//   new Cesium.Cartesian3()
+//  );
+
+// tileset.modelMatrix =
+//  Cesium.Matrix4.fromTranslation(
+//   translation
+//  );
+
+//});
+
+
+
+//////////////////////////////////////////////////////
+// 初期表示
+//////////////////////////////////////////////////////
+dem2009.show = false;
+dem2025.show = true;
+
+//////////////////////////////////////////////////////
+// 有珠山GeoJSONレイヤ読込み
+//////////////////////////////////////////////////////
+
+//////////////////////////////////////////////////////
+// 1910年火口
+//////////////////////////////////////////////////////
+
+const crater1910 =
+await Cesium.GeoJsonDataSource.load(
+ "1910_craters_geojson4326.geojson",
+ {
+  stroke : Cesium.Color.WHITE,
+  fill   : Cesium.Color.PURPLE.withAlpha(0.4),
+  clampToGround : true
+ }
+);
+
+// ⚠️ 地面に貼り付けたポリゴンの枠線を、太さのある白線として再定義します
+crater1910.entities.values.forEach(function(entity) {
+    // データが面（ポリゴン）の場合
+    if (Cesium.defined(entity.polygon)) {
+        // 通常の輪郭線は非表示にする（埋もれてバグるのを防ぐため）
+        entity.polygon.outline = false;
+        
+        // ポリゴンの外周の座標を取得して、太さを持つ「通路（Corridor）」として白線を生成
+        if (Cesium.defined(entity.polygon.hierarchy)) {
+            const hierarchy = entity.polygon.hierarchy.getValue(Cesium.JulianDate.now());
+            if (hierarchy && hierarchy.positions) {
+                // 始点と終点をつなぐために最後の点を追加
+                const positions = [...hierarchy.positions, hierarchy.positions[0]];
+                
+                entity.corridor = new Cesium.CorridorGraphics({
+                    positions: positions,
+                    width: 5.0, // 👈 ここで線の太さを指定（見えにくい場合はさらに大きく）
+                    material: Cesium.Color.WHITE,
+                    clampToGround: true // 地面にしっかり貼り付け
+                });
+            }
+        }
+    } 
+    // データが最初から線（ラインストリング）だった場合
+    else if (Cesium.defined(entity.polyline)) {
+        entity.polyline.width = 5.0; // 線の太さを指定
+        entity.polyline.material = Cesium.Color.WHITE;
+    }
+});
+
+//////////////////////////////////////////////////////
+// 1945年火口
+//////////////////////////////////////////////////////
+
+const crater1945 =
+await Cesium.GeoJsonDataSource.load(
+ "1945_craters_geojson4326-5.geojson",
+ {
+  stroke : Cesium.Color.ORANGE,
+  fill   : Cesium.Color.ORANGE.withAlpha(0.6),
+  clampToGround : true
+ }
+);
+
+//////////////////////////////////////////////////////
+// 1977年火口
+//////////////////////////////////////////////////////
+
+const crater1977 =
+await Cesium.GeoJsonDataSource.load(
+ "1977_craters_geojson4326.geojson",
+ {
+  stroke : Cesium.Color.YELLOW,
+  fill   : Cesium.Color.YELLOW.withAlpha(0.6),
+  clampToGround : true
+ }
+);
+
+//////////////////////////////////////////////////////
+// 2000年金比羅火口群
+//////////////////////////////////////////////////////
+
+const crater2000Kompira =
+await Cesium.GeoJsonDataSource.load(
+ "2000_Kompira_craters_geojson4326.geojson",
+ {
+  stroke : Cesium.Color.RED,
+  fill   : Cesium.Color.RED.withAlpha(0.6),
+  clampToGround : true
+ }
+);
+
+//////////////////////////////////////////////////////
+// 2000年西山火口群
+//////////////////////////////////////////////////////
+
+const crater2000Nishiyama =
+await Cesium.GeoJsonDataSource.load(
+ "2000_Nishiyama_craters_geojson4326.geojson",
+ {
+  stroke : Cesium.Color.RED,
+  fill   : Cesium.Color.RED.withAlpha(0.6),
+  clampToGround : true
+ }
+);
+
+//////////////////////////////////////////////////////
+// 1910年土石流
+//////////////////////////////////////////////////////
+
+const debris1910 =
+await Cesium.GeoJsonDataSource.load(
+    "1910_eruption_related_debris_flow4326.geojson",
+    {
+        stroke : Cesium.Color.PURPLE,
+        fill : Cesium.Color.PURPLE.withAlpha(0.4),
+        clampToGround : true
+    }
+);
+
+//////////////////////////////////////////////////////
+// 1978年10/16土石流
+//////////////////////////////////////////////////////
+
+const debris19781016 =
+await Cesium.GeoJsonDataSource.load(
+ "19781016_1977_eruption_related_debris_flow.geojson",
+ {
+  stroke : Cesium.Color.YELLOW,
+  fill   : Cesium.Color.YELLOW.withAlpha(0.4),
+  clampToGround : true
+ }
+);
+
+//////////////////////////////////////////////////////
+// 1978年10/24土石流
+//////////////////////////////////////////////////////
+
+const debris19781024 =
+await Cesium.GeoJsonDataSource.load(
+ "19781024_1977_eruption_related_debris_flow.geojson",
+ {
+  stroke : Cesium.Color.YELLOW,
+  fill   : Cesium.Color.YELLOW.withAlpha(0.4),
+  clampToGround : true
+ }
+);
+
+//////////////////////////////////////////////////////
+// 2000年3/31～4/11土石流
+//////////////////////////////////////////////////////
+
+const debris2000 =
+await Cesium.GeoJsonDataSource.load(
+ "2000_eruption_related_debris_flow.geojson",
+ {
+  stroke : Cesium.Color.RED,
+  fill   : Cesium.Color.RED.withAlpha(0.4),
+  clampToGround : true
+ }
+);
+
+
+//////////////////////////////////////////////////////
+// 2000年一次NOTAM
+//////////////////////////////////////////////////////
+
+const notam2000Primary =
+await Cesium.GeoJsonDataSource.load(
+ "2000_Primary_NOTAM.geojson",
+ {
+   clampToGround : false
+ }
+);
+
+notam2000Primary.entities.values.forEach(entity => {
+
+    const h =
+        entity.properties.height
+        ? entity.properties.height.getValue()
+        : 10000;
+
+    const opacity =
+        entity.properties.opacity
+        ? entity.properties.opacity.getValue()/100
+        : 0.3;
+
+    if(entity.polygon){
+
+        entity.polygon.material =
+            Cesium.Color.RED.withAlpha(opacity);
+
+        entity.polygon.outline = true;
+
+        entity.polygon.outlineColor =
+            Cesium.Color.RED;
+
+        entity.polygon.height = 0;
+
+        entity.polygon.extrudedHeight = h;
+
+    }
+
+});
+
+//////////////////////////////////////////////////////
+// 2000年一次NOTAM中心点
+//////////////////////////////////////////////////////
+
+const notamCenterPrimary =
+await Cesium.GeoJsonDataSource.load(
+ "2000_Primary_NOTAM_center4326.geojson"
+);
+
+const primaryNotamEntities = [];
+notamCenterPrimary.entities.values.forEach(entity => {
+
+ const lon =
+ Number(
+  entity.properties.longitude.getValue()
+ );
+
+ const lat =
+ Number(
+  entity.properties.latitude.getValue()
+ );
+
+ const radius =
+ Number(
+  entity.properties.radius.getValue()
+ );
+
+ const height =
+ Number(
+  entity.properties.height.getValue()
+ );
+
+ const cylinder =
+ viewer.entities.add({
+
+  name : "2000年噴火時1次NOTAM",
+
+  position :
+  Cesium.Cartesian3.fromDegrees(
+   lon,
+   lat
+  ),
+
+  ellipse : {
+
+   semiMajorAxis : radius,
+
+   semiMinorAxis : radius,
+
+   height : 0,
+
+   extrudedHeight : height,
+
+   material :
+   Cesium.Color.CYAN.withAlpha(0.15),
+
+   outline : true,
+
+   outlineColor :
+   Cesium.Color.CYAN,
+
+   outlineWidth : 1
+
+  }
+
+ });
+
+ cylinder.show = false;
+
+ primaryNotamEntities.push(cylinder);
+
+});
+
+//////////////////////////////////////////////////////
+// 2000年2次NOTAM
+//////////////////////////////////////////////////////
+
+const notam2000Secondary =
+await Cesium.GeoJsonDataSource.load(
+ "2000_Secondary_NOTAM.geojson",
+ {
+   clampToGround : false
+ }
+);
+
+notam2000Secondary.entities.values.forEach(entity => {
+
+    const h =
+        entity.properties.height
+        ? entity.properties.height.getValue()
+        : 3000;
+
+    const opacity =
+        entity.properties.opacity
+        ? entity.properties.opacity.getValue()/100
+        : 0.3;
+
+    if(entity.polygon){
+
+        entity.polygon.material =
+            Cesium.Color.RED.withAlpha(opacity);
+
+        entity.polygon.outline = true;
+
+        entity.polygon.outlineColor =
+            Cesium.Color.RED;
+
+        entity.polygon.height = 0;
+
+        entity.polygon.extrudedHeight = h;
+
+    }
+
+});
+
+//////////////////////////////////////////////////////
+// 2000年２次NOTAM中心点
+//////////////////////////////////////////////////////
+
+const notamCenterSecondary =
+await Cesium.GeoJsonDataSource.load(
+ "2000_Secondary_NOTAM_center4326.geojson",
+ {
+  clampToGround : false
+ }
+);
+
+//const primaryNotamEntities = [];
+//notamCenterPrimary.entities.values.forEach(entity => {
+
+const secondaryNotamEntities = [];
+notamCenterSecondary.entities.values.forEach(entity => {
+
+ const lon =
+ Number(
+  entity.properties.longitude.getValue()
+ );
+
+ const lat =
+ Number(
+  entity.properties.latitude.getValue()
+ );
+
+ const radius =
+ Number(
+  entity.properties.radius.getValue()
+ );
+
+ const height =
+ Number(
+  entity.properties.height.getValue()
+ );
+
+ const cylinder =
+ viewer.entities.add({
+
+  name : "2000年噴火時2次NOTAM",
+
+  position :
+  Cesium.Cartesian3.fromDegrees(
+   lon,
+   lat
+  ),
+
+  ellipse : {
+
+   semiMajorAxis : radius,
+
+   semiMinorAxis : radius,
+
+   height : 0,
+
+   extrudedHeight : height,
+
+   material :
+   Cesium.Color.CYAN.withAlpha(0.15),
+
+   outline : true,
+
+   outlineColor :
+   Cesium.Color.CYAN,
+
+   outlineWidth : 1
+
+  }
+
+ });
+
+ cylinder.show = false;
+
+secondaryNotamEntities.push(cylinder);
+
+});
+
+//////////////////////////////////////////////////////
+// 善光寺岩屑雪崩堆積物
+//////////////////////////////////////////////////////
+
+const zenkojiAvalanche =
+await Cesium.GeoJsonDataSource.load(
+    "00_Zenkoji_Avaranch_depojit_4326_polly.geojson",
+    {
+
+        fill:
+            Cesium.Color.RED.withAlpha(0.30),
+
+        stroke:
+            Cesium.Color.RED,
+
+        strokeWidth:3,
+
+        clampToGround:true
+
+    }
+);
+
+//viewer.dataSources.add(zenkojiAvalanche);
+
+zenkojiAvalanche.entities.values.forEach(entity=>{
+
+ if(entity.polyline){
+  entity.polyline.material =
+   Cesium.Color.RED;
+  entity.polyline.width = 5;
+  entity.name =
+   "有珠山の形成と善光寺岩屑なだれ";
+entity.description =
+'<h3>有珠山の形成と善光寺岩屑なだれ</h3>' +
+'<p>' +
+'有珠山の活動は約1万8千～1万9千年前に始まり、洞爺カルデラの南壁において玄武岩質マグマの噴火が繰り返されたことで、成層火山が形成されました。' +
+'</p>' +
+'<p>' +
+'約1万6千年前には山頂部が大規模に崩壊し、南側へ大規模な岩屑なだれが流下しました。' +
+'</p>' +
+'<p>' +
+'<b>この現象は「善光寺岩屑なだれ」と呼ばれ、有珠山の地形形成史を理解するうえで重要な火山災害として知られています。</b>' +
+'</p>' +
+'<p>' +
+'（出典：気象庁WEBサイト）' +
+'</p>';
+}
+});
+
+
+//////////////////////////////////////////////////////
+// 2025 VTOL 航路ログ３D
+//////////////////////////////////////////////////////
+
+const flight2025 = await Cesium.GeoJsonDataSource.load(
+ "20251022_VTOL_3D_Log_Line4326.geojson",
+ {
+  clampToGround: false
+ }
+);
+
+// 航路の説明文
+const flightDescription =
+ '<h2>有珠山噴火を想定したVTOL型固定翼UAVによる長距離LiDAR調査</h2>' +
+
+ '<table border="1" style="border-collapse:collapse;width:100%;">' +
+
+ '<tr><th>実施日</th><td>2025年10月22日</td></tr>' +
+
+ '<tr><th>調査目的</th><td>有珠山の噴火を想定し、広域・長距離飛行による火山地域の情報収集手法を検証する。</td></tr>' +
+
+ '<tr><th>実施内容</th><td>LiDARを搭載したVTOL型固定翼UAVによる長距離飛行と地形計測を実施した。</td></tr>' +
+
+ '<tr><th>調査成果</th><td>長距離飛行による火山地域の地形計測を実施し、取得したLiDARデータの活用可能性を検討した。</td></tr>' +
+
+ '<tr><th>主催</th><td>北海道大学広域複合災害研究センター</td></tr>' +
+
+ '<tr><th>協力</th><td>（株）ネクシス光洋、（株）空解、（株）エアフォートサービス、（株）リーグルジャパン、日本工営（株）</td></tr>' +
+
+ '<tr><th>技術的意義</th><td>火山噴火時において、有人航空機による調査が制限される状況を想定し、VTOL型固定翼UAVによる広域情報収集とLiDAR地形計測の活用可能性を検証するものである。</td></tr>' +
+
+ '</table>';
+
+// 航路の各Entityに説明文を設定
+flight2025.entities.values.forEach(function(entity){
+
+ entity.name =
+ "2025年 有珠山VTOL型固定翼UAV飛行調査";
+
+ entity.description = flightDescription;
+
+});
+
+// Viewerへ登録
+viewer.dataSources.add(flight2025);
+
+// 初期状態は非表示
+flight2025.show = false;
+
+// チェックボックスによる表示切替
+document.getElementById("flight2025Toggle")
+ .addEventListener("change", function(){
+
+  flight2025.show = this.checked;
+
+ });
+
+console.log(
+ "flight entities=",
+ flight2025.entities.values.length
+);
+
+//////////////////////////////////////////////////////
+// チェックボックス制御
+//////////////////////////////////////////////////////
+function toggleLayer(checkboxId,dataSource){
+
+ document
+ .getElementById(checkboxId)
+ .addEventListener("change",function(){
+
+  if(this.checked){
+
+   viewer.dataSources.add(dataSource);
+
+  }else{
+
+   viewer.dataSources.remove(dataSource);
+
+  }
+
+ });
+
+}
+
+if(document.getElementById("dem2025").checked){
+ dem2025.show = true;}else{ dem2025.show = false;}
+
+if(document.getElementById("dem2009").checked){
+ dem2009.show = true;}else{dem2009.show = false;}
+
+if(document.getElementById("crater1910").checked){
+ viewer.dataSources.add(crater1910);}
+
+if(document.getElementById("crater1945").checked){
+ viewer.dataSources.add(crater1945);}
+
+if(document.getElementById("crater1977").checked){
+ viewer.dataSources.add(crater1977);}
+
+if(document.getElementById("crater2000Kompira").checked){
+ viewer.dataSources.add(crater2000Kompira);}
+
+if(document.getElementById("crater2000Nishiyama").checked){
+ viewer.dataSources.add(crater2000Nishiyama);}
+
+if(document.getElementById("debris1910").checked){
+ viewer.dataSources.add(debris1910);}
+
+if(document.getElementById("debris19781016").checked){
+ viewer.dataSources.add(debris19781016);}
+
+if(document.getElementById("debris19781024").checked){
+ viewer.dataSources.add(debris19781024);}
+
+if(document.getElementById("debris2000").checked){
+ viewer.dataSources.add(debris2000);}
+
+if(document.getElementById("notam2000Primary").checked){
+   viewer.dataSources.add(  notam2000Primary);}
+
+if(document.getElementById("notam2000Secondary").checked){
+   viewer.dataSources.add(  notam2000Secondary);}
+
+
+//////////////////////////////////////////////////////
+// レイヤON/OFF設定
+//////////////////////////////////////////////////////
+
+document
+.getElementById("dem2009")
+.addEventListener(
+ "change",
+ function(){
+  dem2009.show = this.checked;
+ }
+);
+
+document
+.getElementById("dem2025")
+.addEventListener(
+ "change",
+ function(){
+  dem2025.show = this.checked;
+ }
+);
+
+toggleLayer(
+ "crater1910",
+ crater1910
+);
+
+toggleLayer(
+ "crater1945",
+ crater1945
+);
+
+toggleLayer(
+ "crater1977",
+ crater1977
+);
+
+toggleLayer(
+ "crater2000Kompira",
+ crater2000Kompira
+);
+
+toggleLayer(
+ "crater2000Nishiyama",
+ crater2000Nishiyama
+);
+
+toggleLayer(
+ "debris1910",
+ debris1910
+);
+
+toggleLayer(
+ "debris19781016",
+ debris19781016
+);
+
+toggleLayer(
+ "debris19781024",
+ debris19781024
+);
+
+toggleLayer(
+ "debris2000",
+ debris2000
+);
+
+toggleLayer(
+ "notam2000Primary",
+ notam2000Primary
+);
+
+toggleLayer(
+ "notam2000Secondary",
+ notam2000Secondary
+);
+
+toggleLayer(
+ "zenkojiAvalanche",
+ zenkojiAvalanche
+);
+
+
+// 有珠山へ移動
+console.log("GeoJSON load complete");
+viewer.camera.flyTo({
+ destination:
+ Cesium.Cartesian3.fromDegrees(
+ 140.83,
+ 42.49,
+ 8000
+ ),
+ orientation:{
+ heading:Cesium.Math.toRadians(0),
+ pitch:Cesium.Math.toRadians(-45),
+ roll:0
+ },
+ duration:3
+});
+})();   // ←これが必要
+}       // ←これが必要
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雌阿寒岳デジタルツイン</title>
+
+<style>
+html, body, #cesiumContainer {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+#menu {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 9999;
+  background: rgba(255,255,255,0.94);
+  padding: 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  max-height: calc(100vh - 45px);
+  overflow-y: auto;
+  max-width: min(310px, calc(100vw - 45px));
+}
+
+#menu h3 {
+  margin-top: 0;
+}
+
+#menu label {
+  display: block;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+#status {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #555;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+
+<div id="cesiumContainer"></div>
+
+<div id="menu">
+
+<h3>雌阿寒岳デジタルツイン</h3>
+
+<hr>
+
+<b>地形モデル（DEM）</b>
+
+<label>
+  <input type="checkbox" id="demTiles" checked>
+  高精細DEM（3D Tiles）
+</label>
+
+<hr>
+
+<b>火口・施設</b>
+
+<label>
+<input type="checkbox" id="craters" checked>
+火口・施設名
+</label>
+
+<hr>
+
+<b>噴火警戒範囲</b>
+
+<label>
+<input type="checkbox" id="level01" checked>
+レベル1範囲（茶色）
+</label>
+
+<label>
+<input type="checkbox" id="level02" checked>
+500m範囲（黄色）
+</label>
+
+<hr>
+
+<b>避難・警戒範囲</b>
+
+<label>
+<input type="checkbox" id="evac32" checked>
+レベル3-2（オレンジ）
+</label>
+
+<label>
+<input type="checkbox" id="evac3" checked>
+レベル3（紫色）
+</label>
+
+<label>
+<input type="checkbox" id="evac45" checked>
+レベル4・5（焦げ茶色）
+</label>
+
+<hr>
+
+<b>火山現象想定範囲</b>
+
+<label>
+<input type="checkbox" id="pyro" checked>
+火砕流（赤色30%）
+</label>
+
+<label>
+<input type="checkbox" id="lahar" checked>
+融雪型火山泥流（斜線）
+</label>
+
+<hr>
+
+<button id="resetView">
+雌阿寒岳に移動
+</button>
+
+<div id="status">読み込み中...</div>
+
+</div>
+
+<script>
+
+//////////////////////////////////////////////////////
+// Cesiumライブラリ読み込み
+//////////////////////////////////////////////////////
+
+const base =
+"https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/";
+
+const css = document.createElement("link");
+css.rel = "stylesheet";
+css.href = base + "Widgets/widgets.css";
+document.head.appendChild(css);
+
+const script = document.createElement("script");
+script.src = base + "Cesium.js";
+script.onload = runMap;
+document.head.appendChild(script);
+
+
+//////////////////////////////////////////////////////
+// メイン処理
+//////////////////////////////////////////////////////
+
+async function runMap() {
+
+//////////////////////////////////////////////////////
+// Cesium ionトークン
+//////////////////////////////////////////////////////
+
+// ここに現在使用中のCesium ionトークンを設定
+Cesium.Ion.defaultAccessToken =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiIyYmRlODgzOS1hZDZlLTRmNjEtOWM0NS0wYTljNGRkMjlhYzMiLCJpZCI6NDU4NzA2LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3ODQ2MTUwMDN9.R7GN0aTFbfIX-Fn8M8NbAkkleMaSRKT2CdnVFm1HTRw";
+
+
+//////////////////////////////////////////////////////
+// Viewer初期化
+//////////////////////////////////////////////////////
+
+const terrainProvider =
+await Cesium.createWorldTerrainAsync();
+
+const viewer = new Cesium.Viewer(
+  "cesiumContainer",
+  {
+    terrainProvider: terrainProvider,
+    baseLayerPicker: true,
+    infoBox: true,
+    selectionIndicator: true
+  }
+);
+
+viewer.scene.globe.show = true;
+
+
+//////////////////////////////////////////////////////
+// レイヤー管理
+//////////////////////////////////////////////////////
+
+const groups = {};
+
+const errors = [];
+
+function addGroup(id, entities) {
+
+  groups[id] = entities;
+
+  const checkbox =
+    document.getElementById(id);
+
+  function update() {
+    entities.forEach(entity => {
+      entity.show = checkbox.checked;
+    });
+  }
+
+  checkbox.addEventListener(
+    "change",
+    update
+  );
+
+  update();
+}
+
+
+//////////////////////////////////////////////////////
+// 色設定
+//////////////////////////////////////////////////////
+
+const colors = {
+
+  brown:
+    Cesium.Color.fromCssColorString("#8B4513"),
+
+  yellow:
+    Cesium.Color.YELLOW,
+
+  orange:
+    Cesium.Color.ORANGE,
+
+  purple:
+    Cesium.Color.fromCssColorString("#8A2BE2"),
+
+  darkBrown:
+    Cesium.Color.fromCssColorString("#4B260F")
+
+};
+
+
+//////////////////////////////////////////////////////
+// GeoJSON読み込み
+//////////////////////////////////////////////////////
+
+async function readGeojson(file) {
+
+  const response = await fetch(file);
+
+  if (!response.ok) {
+    throw new Error(
+      file + " HTTP " + response.status
+    );
+  }
+
+  return await response.json();
+
+}
+
+
+//////////////////////////////////////////////////////
+// GeoJSON Feature取得
+//////////////////////////////////////////////////////
+
+function getFeatures(geojson) {
+
+  if (geojson.type === "FeatureCollection") {
+    return geojson.features;
+  }
+
+  if (geojson.type === "Feature") {
+    return [geojson];
+  }
+
+  return [{
+    geometry: geojson,
+    properties: {}
+  }];
+
+}
+
+
+//////////////////////////////////////////////////////
+// Polygonの境界線を取得
+//////////////////////////////////////////////////////
+
+function getLines(geometry) {
+
+  if (!geometry) return [];
+
+  switch (geometry.type) {
+
+    case "LineString":
+      return [geometry.coordinates];
+
+    case "MultiLineString":
+      return geometry.coordinates;
+
+    case "Polygon":
+      return geometry.coordinates;
+
+    case "MultiPolygon":
+      return geometry.coordinates.flatMap(
+        polygon => polygon
+      );
+
+    case "GeometryCollection":
+      return geometry.geometries.flatMap(
+        getLines
+      );
+
+    default:
+      return [];
+
+  }
+
+}
+
+
+//////////////////////////////////////////////////////
+// 地表面貼り付けライン
+//////////////////////////////////////////////////////
+
+function addGroundLine(
+  coordinates,
+  color,
+  name,
+  width = 7
+) {
+
+  const positions = coordinates.map(p =>
+    Cesium.Cartesian3.fromDegrees(
+      Number(p[0]),
+      Number(p[1])
+    )
+  );
+
+  if (positions.length < 2) {
+    return null;
+  }
+
+  return viewer.entities.add({
+
+    name: name,
+
+    polyline: {
+
+      positions: positions,
+
+      width: width,
+
+      material: color,
+
+      clampToGround: true
+
+    }
+
+  });
+
+}
+
+
+//////////////////////////////////////////////////////
+// 境界線レイヤー共通処理
+//////////////////////////////////////////////////////
+
+async function loadBoundary(
+  id,
+  files,
+  color,
+  name
+) {
+
+  const entities = [];
+
+  for (const file of files) {
+
+    try {
+
+      const geojson =
+        await readGeojson(file);
+
+      const features =
+        getFeatures(geojson);
+
+      features.forEach(feature => {
+
+        const lines =
+          getLines(feature.geometry);
+
+        lines.forEach(coords => {
+
+          const entity =
+            addGroundLine(
+              coords,
+              color,
+              name,
+              7
+            );
+
+          if (entity) {
+
+            entity.description =
+              "<h3>" + name + "</h3>";
+
+            entities.push(entity);
+
+          }
+
+        });
+
+      });
+
+    } catch (error) {
+
+      console.error(error);
+      errors.push(error.message);
+
+    }
+
+  }
+
+  addGroup(id, entities);
+
+}
+
+
+//////////////////////////////////////////////////////
+// 火口・施設名
+// 地表から200mの赤色縦線
+//////////////////////////////////////////////////////
+
+async function loadCraters() {
+
+  const entities = [];
+
+  try {
+
+    const geojson = await readGeojson(
+      "Craters_and_Facilities_geojson4326.geojson"
+    );
+
+    const points = [];
+
+    getFeatures(geojson).forEach(feature => {
+
+      const geometry = feature.geometry;
+
+      if (!geometry) return;
+
+      if (geometry.type === "Point") {
+
+        points.push({
+          coordinates: geometry.coordinates,
+          properties: feature.properties || {}
+        });
+
+      }
+
+      if (geometry.type === "MultiPoint") {
+
+        geometry.coordinates.forEach(coords => {
+
+          points.push({
+            coordinates: coords,
+            properties: feature.properties || {}
+          });
+
+        });
+
+      }
+
+    });
+
+
+    //////////////////////////////////////////////////
+    // 地表標高取得
+    //////////////////////////////////////////////////
+
+    const cartographics = points.map(p =>
+
+      Cesium.Cartographic.fromDegrees(
+        Number(p.coordinates[0]),
+        Number(p.coordinates[1])
+      )
+
+    );
+
+    let terrainHeights = cartographics;
+
+    if (cartographics.length > 0) {
+
+      try {
+
+        terrainHeights =
+          await Cesium.sampleTerrainMostDetailed(
+            terrainProvider,
+            cartographics
+          );
+
+      } catch (error) {
+
+        console.warn(
+          "地表標高取得エラー",
+          error
+        );
+
+      }
+
+    }
+
+
+    //////////////////////////////////////////////////
+    // 縦線と名称
+    //////////////////////////////////////////////////
+
+    points.forEach((point, i) => {
+
+      const lon =
+        Number(point.coordinates[0]);
+
+      const lat =
+        Number(point.coordinates[1]);
+
+      const height =
+        Number.isFinite(terrainHeights[i]?.height)
+        ? terrainHeights[i].height
+        : 0;
+
+      const groundPosition =
+        Cesium.Cartesian3.fromDegrees(
+          lon,
+          lat,
+          height
+        );
+
+      const topPosition =
+        Cesium.Cartesian3.fromDegrees(
+          lon,
+          lat,
+          height + 200
+        );
+
+
+      //////////////////////////////////////////////////
+      // 名称取得
+      //////////////////////////////////////////////////
+
+      const p = point.properties;
+
+      const name = String(
+        p.name ??
+        p.Name ??
+        p.NAME ??
+        p.名称 ??
+        p.施設名 ??
+        p.火口名 ??
+        ("火口・施設 " + (i + 1))
+      );
+
+
+      //////////////////////////////////////////////////
+      // 赤色縦線
+      //////////////////////////////////////////////////
+
+      const line = viewer.entities.add({
+
+        name: name,
+
+        polyline: {
+
+          positions: [
+            groundPosition,
+            topPosition
+          ],
+
+          width: 6,
+
+          material:
+            Cesium.Color.RED,
+
+          clampToGround: false
+
+        }
+
+      });
+
+
+      //////////////////////////////////////////////////
+      // 名称ラベル
+      //////////////////////////////////////////////////
+
+      const label = viewer.entities.add({
+
+        name: name,
+
+        position: topPosition,
+
+        label: {
+
+          text: name,
+
+          font: "16px sans-serif",
+
+          fillColor:
+            Cesium.Color.WHITE,
+
+          outlineColor:
+            Cesium.Color.BLACK,
+
+          outlineWidth: 4,
+
+          style:
+            Cesium.LabelStyle.FILL_AND_OUTLINE,
+
+          pixelOffset:
+            new Cesium.Cartesian2(0, -12),
+
+          disableDepthTestDistance:
+            Number.POSITIVE_INFINITY
+
+        }
+
+      });
+
+      entities.push(line, label);
+
+    });
+
+  } catch (error) {
+
+    console.error(error);
+    errors.push(error.message);
+
+  }
+
+  addGroup("craters", entities);
+
+}
+
+
+//////////////////////////////////////////////////////
+// 火砕流・泥流ポリゴン表示
+//////////////////////////////////////////////////////
+
+async function loadArea(
+  id,
+  file,
+  name,
+  material,
+  outlineColor
+) {
+
+  const entities = [];
+
+  try {
+
+    const geojson =
+      await readGeojson(file);
+
+    const dataSource =
+      await Cesium.GeoJsonDataSource.load(
+        geojson,
+        {
+          clampToGround: true
+        }
+      );
+
+
+    //////////////////////////////////////////////////
+    // ポリゴン内部
+    //////////////////////////////////////////////////
+
+    dataSource.entities.values.forEach(entity => {
+
+      if (entity.polygon) {
+
+        entity.polygon.material = material;
+
+        entity.polygon.outline = false;
+
+        entity.polygon.height = undefined;
+
+        entity.polygon.perPositionHeight = false;
+
+        entity.name = name;
+
+        entity.description =
+          "<h3>" + name + "</h3>";
+
+        viewer.entities.add(entity);
+
+        entities.push(entity);
+
+      }
+
+    });
+
+
+    //////////////////////////////////////////////////
+    // ポリゴン外周
+    //////////////////////////////////////////////////
+
+    getFeatures(geojson).forEach(feature => {
+
+      const lines =
+        getLines(feature.geometry);
+
+      lines.forEach(coords => {
+
+        const entity =
+          addGroundLine(
+            coords,
+            outlineColor,
+            name,
+            2
+          );
+
+        if (entity) {
+          entities.push(entity);
+        }
+
+      });
+
+    });
+
+  } catch (error) {
+
+    console.error(error);
+    errors.push(error.message);
+
+  }
+
+  addGroup(id, entities);
+
+}
+
+
+//////////////////////////////////////////////////////
+// 融雪型火山泥流の斜線パターン生成
+//////////////////////////////////////////////////////
+
+function createHatchTexture() {
+
+  const canvas =
+    document.createElement("canvas");
+
+  canvas.width = 64;
+  canvas.height = 64;
+
+  const ctx =
+    canvas.getContext("2d");
+
+  ctx.clearRect(0, 0, 64, 64);
+
+  ctx.strokeStyle =
+    "rgba(30,100,200,0.9)";
+
+  ctx.lineWidth = 5;
+
+  for (let x = -64; x <= 128; x += 20) {
+
+    ctx.beginPath();
+
+    ctx.moveTo(x, 64);
+
+    ctx.lineTo(x + 64, 0);
+
+    ctx.stroke();
+
+  }
+
+  return canvas;
+
+}
+
+
+//////////////////////////////////////////////////////
+// 高精細DEM（Cesium ion 3D Tiles）読み込み
+//////////////////////////////////////////////////////
+
+let demTileset = null;
+
+async function loadDEM() {
+
+  const checkbox =
+    document.getElementById("demTiles");
+
+  try {
+
+    demTileset =
+      await Cesium.Cesium3DTileset.fromIonAssetId(
+        6264096
+      );
+
+    viewer.scene.primitives.add(demTileset);
+
+    // チェックボックスの初期状態を反映
+    demTileset.show = checkbox.checked;
+
+  } catch (error) {
+
+    console.error(
+      "DEM読み込みエラー",
+      error
+    );
+
+    errors.push(
+      "DEM（Asset ID: 6264096）: " +
+      error.message
+    );
+
+  }
+
+  // チェックボックスとの連動
+  checkbox.addEventListener(
+    "change",
+    function() {
+
+      if (demTileset) {
+
+        demTileset.show =
+          checkbox.checked;
+
+      }
+
+    }
+  );
+
+}
+
+//////////////////////////////////////////////////////
+// DEM読み込み実行
+//////////////////////////////////////////////////////
+
+await loadDEM();
+
+//////////////////////////////////////////////////////
+// 火口・施設読み込み
+//////////////////////////////////////////////////////
+
+await loadCraters();
+
+
+//////////////////////////////////////////////////////
+// レベル1範囲
+// 茶色太線
+//////////////////////////////////////////////////////
+
+await loadBoundary(
+
+  "level01",
+
+  [
+    "Level01-1_Nakamachineshiri.geojson",
+    "Level01-2_Ponmachineshiri.geojson",
+    "Level01-3_Akanfuji.geojson"
+  ],
+
+  colors.brown,
+
+  "レベル1範囲"
+
+);
+
+
+//////////////////////////////////////////////////////
+// 500m範囲
+// 黄色太線
+//////////////////////////////////////////////////////
+
+await loadBoundary(
+
+  "level02",
+
+  [
+    "level02-1_Nakamachineshiri_500m_buf.geojson",
+    "level02-2_Ponmachineshiri_500m_buf.geojson",
+    "level02-3_Akanfuji_500m_buf.geojson"
+  ],
+
+  colors.yellow,
+
+  "500m範囲"
+
+);
+
+
+//////////////////////////////////////////////////////
+// レベル3-2
+// オレンジ色太線
+//////////////////////////////////////////////////////
+
+await loadBoundary(
+
+  "evac32",
+
+  [
+    "Meakan_Evacuation_Level3-2.geojson"
+  ],
+
+  colors.orange,
+
+  "レベル3-2"
+
+);
+
+
+//////////////////////////////////////////////////////
+// レベル3
+// 紫色太線
+//////////////////////////////////////////////////////
+
+await loadBoundary(
+
+  "evac3",
+
+  [
+    "Meakan_Evacuation_Level3.geojson"
+  ],
+
+  colors.purple,
+
+  "レベル3"
+
+);
+
+
+//////////////////////////////////////////////////////
+// レベル4・5
+// 焦げ茶色太線
+//////////////////////////////////////////////////////
+
+await loadBoundary(
+
+  "evac45",
+
+  [
+    "Meakan_Evacuation_Level4and5.geojson"
+  ],
+
+  colors.darkBrown,
+
+  "レベル4・5"
+
+);
+
+
+//////////////////////////////////////////////////////
+// 火砕流想定範囲
+// 赤色30%塗りつぶし
+//////////////////////////////////////////////////////
+
+await loadArea(
+
+  "pyro",
+
+  "Meakan_PyroclasticFlow_area4326.geojson",
+
+  "火砕流想定範囲",
+
+  Cesium.Color.RED.withAlpha(0.30),
+
+  Cesium.Color.RED
+
+);
+
+
+//////////////////////////////////////////////////////
+// 融雪型火山泥流想定範囲
+// 青色斜線ハッチ
+//////////////////////////////////////////////////////
+
+const laharMaterial =
+  new Cesium.ImageMaterialProperty({
+
+    image: createHatchTexture(),
+
+    repeat:
+      new Cesium.Cartesian2(25, 25),
+
+    transparent: true
+
+  });
+
+await loadArea(
+
+  "lahar",
+
+  "Meakan_Lahar_area4326.geojson",
+
+  "融雪型火山泥流想定範囲",
+
+  laharMaterial,
+
+  Cesium.Color.fromCssColorString("#1E64C8")
+
+);
+
+
+//////////////////////////////////////////////////////
+// 初期表示位置
+//////////////////////////////////////////////////////
+
+function moveToMeakan() {
+
+  viewer.camera.flyTo({
+
+    destination:
+      Cesium.Cartesian3.fromDegrees(
+        144.0112,
+        43.308,
+        12000
+      ),
+
+    orientation: {
+
+      heading:
+        Cesium.Math.toRadians(0),
+
+      pitch:
+        Cesium.Math.toRadians(-55),
+
+      roll: 0
+
+    },
+
+    duration: 3
+
+  });
+
+}
+
+
+//////////////////////////////////////////////////////
+// 移動ボタン
+//////////////////////////////////////////////////////
+
+document.getElementById(
+  "resetView"
+).addEventListener(
+  "click",
+  moveToMeakan
+);
+
+
+//////////////////////////////////////////////////////
+// 初期表示
+//////////////////////////////////////////////////////
+
+moveToMeakan();
+
+
+//////////////////////////////////////////////////////
+// 読み込み結果
+//////////////////////////////////////////////////////
+
+document.getElementById(
+  "status"
+).innerText =
+
+  errors.length > 0
+
+  ? "一部のファイルを読み込めませんでした：" +
+    errors.join(" / ")
+
+  : "すべてのレイヤーを読み込みました。";
+
+
+} // runMap終了
+
+</script>
+
+</body>
+</html>

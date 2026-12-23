@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CesiumJS - River Facility Map</title>
+<style>
+html,body,#cesiumContainer{width:100%;height:100%;margin:0;padding:0;overflow:hidden}
+#menuToggle{position:absolute;top:10px;left:10px;z-index:1100;padding:10px 14px;background:#fff;border:1px solid #999;border-radius:6px;cursor:pointer}
+#layerMenu{position:absolute;top:55px;left:10px;z-index:1000;background:rgba(255,255,255,.95);padding:15px;border-radius:8px;font-size:14px;max-height:75vh;overflow-y:auto}
+#layerMenu label{display:block;margin:8px 0}
+#layerMenu.closed{display:none}
+@media screen and (max-width:768px){#cesiumContainer{width:100vw;height:100dvh}#layerMenu{width:min(250px,calc(100vw - 50px));max-height:65dvh}.cesium-viewer-toolbar{transform:scale(.8);transform-origin:top right}}
+</style>
+</head>
+<body>
+<div id="cesiumContainer"></div>
+<button id="menuToggle" type="button" onclick="toggleMobileMenu()">☰ メニュー</button>
+<div id="layerMenu">
+<strong>河川施設情報</strong>
+<label><input type="checkbox" id="chkHimon" checked> 樋門・樋管</label>
+<label><input type="checkbox" id="chkKPLine" checked> KPライン</label>
+<label><input type="checkbox" id="chkGauge" checked> 水位観測所</label>
+<label><input type="checkbox" id="chkSuimon" checked> 水門</label>
+<label><input type="checkbox" id="chkPomp" checked> 排水機場</label>
+</div>
+<script>
+const protocol="https:",domain="cesium.com",folder="downloads/cesiumjs/releases/1.120/Build/Cesium";
+const targetUrl=protocol+"//"+domain+"/"+folder+"/";
+const linkEl=document.createElement("link");linkEl.rel="stylesheet";linkEl.href=targetUrl+"Widgets/widgets.css";document.head.appendChild(linkEl);
+const scriptEl=document.createElement("script");scriptEl.src=targetUrl+"Cesium.js";scriptEl.onload=()=>runMap();document.head.appendChild(scriptEl);
+
+function runMap(){
+Cesium.Ion.defaultAccessToken="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkFIZWRJWFk2XzRIUHNyWmIiLCJqdGkiOiJiZTQ2YjJkNy1hOTFmLTQyMWYtYmYzYy0zZmVhMmU4MTk0NjQiLCJpZCI6NDU4NzA2LCJzdWIiOiJ5YXN1aGlybyBtdXJha2FtaSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJUb3lvaGlyYV9SaXYgRGlnaXRhbCBUd2luMDMiLCJpYXQiOjE3OTQ4MTUyNzR9.Y8CPTluC20Ft0UFgScrMXKhP5GYyKxwTEN2dibVmcA0";
+(async()=>{
+const isMobile=window.matchMedia("(max-width: 768px)").matches;
+const viewer=new Cesium.Viewer("cesiumContainer",{globe:false,baseLayerPicker:false,animation:!isMobile,timeline:!isMobile,fullscreenButton:true,homeButton:true,geocoder:!isMobile,navigationHelpButton:!isMobile,sceneModePicker:false,requestRenderMode:true,maximumRenderTimeChange:Infinity});
+viewer.resolutionScale=0.8;
+window.testViewer=viewer;
+viewer.scene.morphTo3D(0);
+
+//視点位置
+viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(141.602,42.92471,           5000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-45),roll:0},duration:3});
+//
+
+try {
+    const g = await Cesium.createGooglePhotorealistic3DTileset();
+
+    // 画質と操作性のバランス
+    g.maximumScreenSpaceError = isMobile ? 16 : 8;
+    g.dynamicScreenSpaceError = false;
+
+    // 詳細度を段階的に読み込む
+    g.skipLevelOfDetail = true;
+
+    viewer.scene.primitives.add(g);
+
+} catch (e) {
+    console.error("Google 3D Tiles エラー:", e);
+}
+
+// 1. 樋門・樋管
+try{
+const ds=await Cesium.GeoJsonDataSource.load("04_Himon_xyz4326.geojson");await viewer.dataSources.add(ds);
+const d1=new Cesium.DistanceDisplayCondition(0,15000);
+ds.entities.values.forEach(en=>{
+en.point=undefined;en.billboard=undefined;if(!en.position)return;
+const pos=en.position.getValue(Cesium.JulianDate.now());if(!pos)return;
+const c=Cesium.Cartographic.fromCartesian(pos);let h=c.height;
+if(en.properties&&en.properties["Base Hight m"]){const v=Number(en.properties["Base Hight m"].getValue());if(Number.isFinite(v))h=v}
+const gp=Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,h+20),tp=Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,h+70);
+en.position=new Cesium.ConstantPositionProperty(tp);
+en.polyline=new Cesium.PolylineGraphics({positions:[gp,tp],width:6,material:Cesium.Color.RED});
+en.label=new Cesium.LabelGraphics({text:String(en.properties?.name?.getValue()??en.name??""),font:"bold 15px sans-serif",fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:2,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.BOTTOM,pixelOffset:new Cesium.Cartesian2(0,-6),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:d1});
+});
+const chk=document.getElementById("chkHimon");ds.show=chk.checked;chk.addEventListener("change",()=>{ds.show=chk.checked;viewer.scene.requestRender()});
+}catch(e){console.error("樋門エラー:",e)}
+
+// 2. KPライン（超軽量・標高自動追従版）
+try{
+const lds=await Cesium.GeoJsonDataSource.load("KP_line_json.geojson",{stroke:Cesium.Color.YELLOW,strokeWidth:4,clampToGround:false});
+await viewer.dataSources.add(lds);
+const kpl=new Cesium.CustomDataSource("kpLineLayer");
+await viewer.dataSources.add(kpl);
+const d2=new Cesium.DistanceDisplayCondition(0,10000);
+const chk=document.getElementById("chkKPLine");
+const upd=()=>{const v=chk.checked;lds.show=v;kpl.show=v;viewer.scene.requestRender()};
+chk.addEventListener("change",upd);upd();
+
+// 全頂点ではなく「1ラインにつき中央1点だけ」を集めて負荷を激減
+const midCartos=[];
+const items=[];
+lds.entities.values.forEach(en=>{
+    if(!en.polyline)return;
+    en.polyline.clampToGround=false;
+    const ps=en.polyline.positions.getValue(Cesium.JulianDate.now());
+    if(!ps||!ps.length)return;
+    const mid=ps[Math.floor(ps.length/2)];
+    midCartos.push(Cesium.Cartographic.fromCartesian(mid));
+    items.push({en,ps});
+});
+
+// 重い3D Tilesではなく軽量な標高データから高さを一括取得
+try{
+    const tp=await Cesium.createWorldTerrainAsync();
+    await Cesium.sampleTerrainMostDetailed(tp,midCartos);
+}catch(err){console.warn("標高取得スキップ:",err)}
+
+items.forEach(({en,ps},i)=>{
+    const mc=midCartos[i];
+    // 取得した地盤標高 + 15m（上流へ行っても自動で高さが追従）
+    const baseH=(Number.isFinite(mc.height)&&mc.height>-50)?mc.height+15.0:55.0;
+    const elv=ps.map(p=>{
+        const c=Cesium.Cartographic.fromCartesian(p);
+        return Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,baseH);
+    });
+    en.polyline.positions=new Cesium.ConstantProperty(elv);
+    en.polyline.material=Cesium.Color.YELLOW;
+    en.polyline.width=4;
+
+    const mp=elv[Math.floor(elv.length/2)];
+    kpl.entities.add({
+        position:mp,
+        label:{
+            text:String(en.properties?.name?.getValue(Cesium.JulianDate.now())??en.name??""),
+            font:"bold 14px sans-serif",
+            fillColor:Cesium.Color.YELLOW,
+            outlineColor:Cesium.Color.BLACK,
+            outlineWidth:2,
+            style:Cesium.LabelStyle.FILL_AND_OUTLINE,
+            verticalOrigin:Cesium.VerticalOrigin.BOTTOM,
+            pixelOffset:new Cesium.Cartesian2(0,-6),
+            disableDepthTestDistance:Number.POSITIVE_INFINITY,
+            distanceDisplayCondition:d2
+        }
+    });
+});
+viewer.scene.requestRender();
+}catch(e){console.error("KPエラー:",e)}
+
+// 3. 水位観測所
+try{
+const gds=await Cesium.GeoJsonDataSource.load("Ishikari_water_level_gauge.geojson");await viewer.dataSources.add(gds);
+const d3=new Cesium.DistanceDisplayCondition(0,15000);
+gds.entities.values.forEach(en=>{
+en.point=undefined;en.billboard=undefined;en.label=undefined;if(!en.properties)return;
+const lon=Number(en.properties.longitude?.getValue()),lat=Number(en.properties.latitude?.getValue()),el=Number(en.properties.Elevation?.getValue());
+if(!Number.isFinite(lon)||!Number.isFinite(lat)||!Number.isFinite(el))return;
+const gp=Cesium.Cartesian3.fromDegrees(lon,lat,el+30),tp=Cesium.Cartesian3.fromDegrees(lon,lat,el+50);
+en.position=new Cesium.ConstantPositionProperty(tp);
+en.polyline=new Cesium.PolylineGraphics({positions:[gp,tp],width:4,material:Cesium.Color.CYAN});
+en.label=new Cesium.LabelGraphics({text:String(en.properties.GaugeName?.getValue()??""),font:"15px sans-serif",fillColor:Cesium.Color.CYAN,outlineColor:Cesium.Color.BLACK,outlineWidth:2,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.BOTTOM,pixelOffset:new Cesium.Cartesian2(0,-6),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:d3});
+});
+const chk=document.getElementById("chkGauge");gds.show=chk.checked;chk.addEventListener("change",()=>{gds.show=chk.checked;viewer.scene.requestRender()});
+}catch(e){console.error("水位観測所エラー:",e)}
+
+// 4. 水門
+try{
+const sds=await Cesium.GeoJsonDataSource.load("Suimon_json4326.geojson");await viewer.dataSources.add(sds);
+const d4=new Cesium.DistanceDisplayCondition(0,20000);
+sds.entities.values.forEach(en=>{
+en.point=undefined;en.billboard=undefined;if(!en.position)return;
+const pos=en.position.getValue(Cesium.JulianDate.now());if(!pos)return;
+const c=Cesium.Cartographic.fromCartesian(pos);
+const h=(Number.isFinite(c.height)&&c.height>1)?c.height:10;
+const gp=Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,h+10),tp=Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,h+70);
+en.position=new Cesium.ConstantPositionProperty(tp);
+en.polyline=new Cesium.PolylineGraphics({positions:[gp,tp],width:7,material:Cesium.Color.DODGERBLUE});
+const sName=en.properties?.name?.getValue()??en.properties?.["名称"]?.getValue()??en.name??"";
+en.label=new Cesium.LabelGraphics({text:String(sName),font:"bold 16px sans-serif",fillColor:Cesium.Color.DEEPSKYBLUE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.BOTTOM,pixelOffset:new Cesium.Cartesian2(0,-6),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:d4});
+});
+const chk=document.getElementById("chkSuimon");sds.show=chk.checked;chk.addEventListener("change",()=>{sds.show=chk.checked;viewer.scene.requestRender()});
+}catch(e){console.error("水門エラー:",e)}
+
+// 5. 排水機場
+try{
+const pds=await Cesium.GeoJsonDataSource.load("08_PompST_xyz4326.geojson");await viewer.dataSources.add(pds);
+const d5=new Cesium.DistanceDisplayCondition(0,15000);
+pds.entities.values.forEach(en=>{
+en.point=undefined;en.billboard=undefined;if(!en.position)return;
+const pos=en.position.getValue(Cesium.JulianDate.now());if(!pos)return;
+const c=Cesium.Cartographic.fromCartesian(pos);let h=c.height;
+if(en.properties&&en.properties["HWL m"]){const v=Number(en.properties["HWL m"].getValue());if(Number.isFinite(v))h=v}
+const gp=Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,h+20),tp=Cesium.Cartesian3.fromRadians(c.longitude,c.latitude,h+80);
+en.position=new Cesium.ConstantPositionProperty(tp);
+en.polyline=new Cesium.PolylineGraphics({positions:[gp,tp],width:6,material:Cesium.Color.LIME});
+en.label=new Cesium.LabelGraphics({text:String(en.properties?.name?.getValue()??en.name??""),font:"bold 15px sans-serif",fillColor:Cesium.Color.LIME,outlineColor:Cesium.Color.BLACK,outlineWidth:2,style:Cesium.LabelStyle.FILL_AND_OUTLINE,verticalOrigin:Cesium.VerticalOrigin.BOTTOM,pixelOffset:new Cesium.Cartesian2(0,-6),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:d5});
+});
+const chk=document.getElementById("chkPomp");pds.show=chk.checked;chk.addEventListener("change",()=>{pds.show=chk.checked;viewer.scene.requestRender()});
+}catch(e){console.error("排水機場エラー:",e)}
+
+viewer.scene.requestRender();
+})();
+}
+function toggleMobileMenu(){const m=document.getElementById("layerMenu"),b=document.getElementById("menuToggle"),c=m.classList.toggle("closed");b.textContent=c?"☰ メニュー":"✕ 閉じる"}
+if(window.matchMedia("(max-width: 768px)").matches)document.getElementById("layerMenu").classList.add("closed");
+</script>
+</body>
+</html>
+

@@ -1,0 +1,11 @@
+{
+"type": "FeatureCollection",
+"name": "Craters_name_JS",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "id": 1, "name": "剣ヶ峰(1131)" }, "geometry": { "type": "Point", "coordinates": [ 140.677236282981255, 42.063397977169892 ] } },
+{ "type": "Feature", "properties": { "id": 2, "name": "砂原岳（1112.2）" }, "geometry": { "type": "Point", "coordinates": [ 140.6885441450911, 42.074462423150763 ] } },
+{ "type": "Feature", "properties": { "id": 3, "name": "西円山" }, "geometry": { "type": "Point", "coordinates": [ 140.671892018107116, 42.085918728722 ] } },
+{ "type": "Feature", "properties": { "id": 4, "name": "東丸山（481.3）" }, "geometry": { "type": "Point", "coordinates": [ 140.722970405765579, 42.073165459649552 ] } }
+]
+}
